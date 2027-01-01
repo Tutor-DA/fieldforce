@@ -1,5 +1,8 @@
 # Changes
 
+## Unreleased
+- Optional bring-your-own-AI management dashboard with encrypted per-user credentials, aggregate reports, explicit preview/consent, read-only workflow advice and mock provider tests.
+
 ## 0.8.0 — first open source release, 1 January 2027
 - Published by TutorDA Private Limited under the Apache License 2.0
 - New look for the Android app, the manager website and the shop portal

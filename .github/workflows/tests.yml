@@ -15,3 +15,8 @@ jobs:
         with:
           node-version: 24
       - run: npm test
+      - name: AI dashboard browser smoke (mock provider)
+        run: |
+          export CHROME_PATH="$(command -v google-chrome || command -v chromium)"
+          test -x "$CHROME_PATH"
+          node tests/ai-browser-smoke.mjs
