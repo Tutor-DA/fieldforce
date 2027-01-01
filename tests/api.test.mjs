@@ -1,0 +1,43 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createServer} from '../server/app.mjs';
+import {passwordHash} from '../server/db.mjs';
+import {distance,summarize} from '../server/metrics.mjs';
+test('distance and uncertainty boundaries',()=>{assert.ok(distance({lat:0,lon:0},{lat:0,lon:.01})>1100);const t=Date.now(),s={start:t-1000000,finish:null,deadline:t+100000};const p=[{t:t-600000,lat:11,lon:76,accuracy:10},{t:t-360000,lat:11.00001,lon:76,accuracy:10},{t:t,lat:11.01,lon:76,accuracy:10}];const x=summarize(p,s,t);assert.equal(x.status,'Recent');assert.equal(x.gaps,1);assert.equal(x.stops.length,1);assert.equal(x.distanceKm,0);assert.equal(summarize([],s,t).status,'Awaiting GPS');});
+test('HTTP authorization, consent, shift, idempotent GPS, visits, order and tenant isolation',async t=>{
+ const {server,db}=createServer({dbPath:':memory:',demo:true});await new Promise(r=>server.listen(0,'127.0.0.1',r));t.after(()=>new Promise(r=>server.close(r)));
+ const base='http://127.0.0.1:'+server.address().port;async function req(path,token=null,method='GET',body=null){const r=await fetch(base+path,{method,headers:{...(token?{Authorization:'Bearer '+token}:{}),...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});return {status:r.status,data:r.headers.get('content-type').includes('json')?await r.json():await r.text()};}
+ async function login(phone,company='demo',pass='FieldForceDemo!2026'){const r=await req('/api/login',null,'POST',{company,phone,password:pass});assert.equal(r.status,200);return r.data.token;}
+ const admin=await login('+919000000000'),mgr=await login('+919000000001'),exec=await login('+919000000108');
+ assert.equal((await req('/')).status,200);assert.equal((await req('/api/team')).status,401);assert.equal((await req('/api/team',exec)).status,403);assert.equal((await req('/api/team',mgr)).data.length,10);
+ assert.equal((await req('/api/shifts/start',mgr,'POST',{consent:true,version:'work-location-v1'})).status,403);
+ assert.equal((await req('/api/shifts/start',exec,'POST',{consent:false})).status,400);
+ const a=await req('/api/shifts/start',exec,'POST',{consent:true,version:'work-location-v1'});assert.equal(a.status,201);const s=a.data.shift,id=s.id;
+ const b=await req('/api/shifts/start',exec,'POST',{consent:true,version:'work-location-v1'});assert.equal(b.data.shift.id,id);
+ const point={id:'test-location',t:Date.now(),lat:11.02,lon:76.95,accuracy:15};
+ assert.equal((await req('/api/shifts/'+id+'/points',exec,'POST',{points:[{...point,lat:999}]})).status,400);
+ assert.equal((await req('/api/shifts/'+id+'/points',mgr,'POST',{points:[point]})).status,403);
+ assert.equal((await req('/api/shifts/'+id+'/points',exec,'POST',{points:[point]})).status,200);
+ assert.equal((await req('/api/shifts/'+id+'/points',exec,'POST',{points:[point]})).status,200);
+ assert.equal((await req('/api/shifts/'+id+'/points',exec,'POST',{points:[{...point,lon:77}]})).status,409);
+ assert.equal((await req('/api/history/'+id,mgr)).data.points.length,1);
+ assert.equal((await req('/api/history/demo-shift-0',exec)).status,403);
+ const c=(await req('/api/customers',exec)).data[0].id;
+ assert.equal((await req('/api/shifts/'+id+'/visits',exec,'POST',{customerId:c,action:'arrive'})).status,201);
+ assert.equal((await req('/api/shifts/'+id+'/visits',exec,'POST',{customerId:c,action:'depart'})).status,200);
+ const o=await req('/api/shifts/'+id+'/orders',exec,'POST',{customerId:c,item:'Demo widget',quantity:3,unitCents:500});assert.equal(o.status,201);
+ assert.equal((await req('/api/orders/'+o.data.id,mgr,'PATCH',{status:'delivered'})).status,400);
+ assert.equal((await req('/api/orders/'+o.data.id,mgr,'PATCH',{status:'dispatched'})).status,200);
+ assert.equal((await req('/api/orders/'+o.data.id,mgr,'PATCH',{status:'delivered'})).status,200);
+ const end=Date.now();assert.equal((await req('/api/shifts/'+id+'/end',exec,'POST',{time:end})).status,200);
+ assert.equal((await req('/api/shifts/'+id+'/points',exec,'POST',{points:[{...point,id:'after-end',t:end+1}]})).status,400);
+ assert.equal((await req('/api/history/'+id,mgr)).data.orderValue,15);
+ assert.equal((await req('/api/history/'+id,exec)).data.status,'Off duty');
+ const inv=await req('/api/invite',admin,'POST',{phone:'+919111111111',name:'Verified new employee',team:'Coimbatore',role:'executive'});assert.equal(inv.status,201);
+ assert.equal((await req('/api/invite',mgr,'POST',{phone:'+919111111112',name:'unauthorized',team:'Other',role:'executive'})).status,403);
+ const activation={company:'demo',phone:'+919111111111',code:inv.data.code,password:'LongTestPassword!'};assert.equal((await req('/api/activate',null,'POST',activation)).status,200);assert.equal((await req('/api/activate',null,'POST',activation)).status,400);
+ const newToken=await login('+919111111111','demo','LongTestPassword!');assert.equal((await req('/api/users/'+inv.data.id,admin,'PATCH',{enabled:false})).status,200);assert.equal((await req('/api/me',newToken)).status,401);
+ db.prepare('INSERT INTO tenants(id,slug,name) VALUES(?,?,?)').run('other','other','Other Company');db.prepare('INSERT INTO users(id,tenant,team,phone,name,role,password) VALUES(?,?,?,?,?,?,?)').run('other-manager','other','Coimbatore','+919222222222','Other Manager','manager',passwordHash('OtherPassword!1'));
+ const other=await login('+919222222222','other','OtherPassword!1');assert.equal((await req('/api/team',other)).data.length,0);assert.equal((await req('/api/history/'+id,other)).status,403);
+ assert.equal((await req('/api/orders/'+o.data.id,other,'PATCH',{status:'cancelled'})).status,403);
+});

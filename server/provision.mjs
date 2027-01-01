@@ -1,0 +1,9 @@
+import {openDb,uuid,token,passwordHash} from './db.mjs';
+import {installOperations} from './operations.mjs';
+import {assertCurrency,validateLocale} from './international.mjs';
+const [slug,name,phone,team,country='ZZ',currency='USD',timezone='UTC',locale='en',distanceUnit='km']=process.argv.slice(2);
+if(!/^[a-z0-9-]{3,60}$/.test(slug||'')||!name||!/^\+[1-9]\d{7,14}$/.test(phone||'')||!team){console.error('Usage: node server/provision.mjs company-code "Legal company name" +countryphone "Team name" [country ISO] [currency ISO] [IANA timezone] [locale] [km|mi]');process.exit(2);}
+assertCurrency(currency);const prefs=validateLocale({country,locale,distanceUnit},{country:'ZZ',locale:'en',distance_unit:'km'});new Intl.DateTimeFormat('en',{timeZone:timezone});const digits=new Intl.NumberFormat('en',{style:'currency',currency}).resolvedOptions().maximumFractionDigits;
+const path=process.env.FF_DB||'data/fieldforce.db';if(path.includes('demo.db'))throw Error('Refusing to provision into demo database');
+const db=openDb(path);installOperations(db);const id=uuid(),uid=uuid(),password=token();
+try{db.exec('BEGIN IMMEDIATE');db.prepare('INSERT INTO tenants(id,slug,name) VALUES(?,?,?)').run(id,slug,name);db.prepare('INSERT INTO users(id,tenant,team,phone,name,role,password) VALUES(?,?,?,?,?,?,?)').run(uid,id,team,phone,name+' Administrator','admin',passwordHash(password));db.prepare('INSERT INTO tenant_settings VALUES(?,?,?,?)').run(id,currency,digits,timezone);db.prepare('INSERT INTO tenant_locale VALUES(?,?,?,?)').run(id,prefs.country,prefs.locale,prefs.distance_unit);db.prepare('INSERT INTO audit(tenant,user_id,event,t) VALUES(?,?,?,?)').run(id,uid,'tenant provisioned',Date.now());db.exec('COMMIT');console.log('Local pilot tenant created. Record this generated password securely; it will not be displayed again.');console.log('Company:',slug,'Phone:',phone,'Password:',password);}catch(e){db.exec('ROLLBACK');throw e;}finally{db.close();}

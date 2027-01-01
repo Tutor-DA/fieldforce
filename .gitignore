@@ -1,0 +1,14 @@
+node_modules/
+data/
+*.db
+*.db-*
+.env
+android/.gradle/
+android/local.properties
+android/**/build/
+*.jks
+*.keystore
+android/direct-build/
+android/.debug-signing/
+dist/
+docs/qa/

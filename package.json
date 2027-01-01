@@ -1,0 +1,22 @@
+{
+  "name": "fieldforce",
+  "version": "0.8.0",
+  "description": "Open source software for dealers, distributors and their field sales teams",
+  "license": "Apache-2.0",
+  "author": "TutorDA Private Limited (https://tutorda.org)",
+  "homepage": "https://github.com/Tutor-DA/fieldforce",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Tutor-DA/fieldforce.git"
+  },
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server/app.mjs",
+    "demo": "node server/app.mjs --demo",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

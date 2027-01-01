@@ -1,0 +1,63 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createServer} from '../server/app.mjs';
+test('distributor end-to-end: supply, warehouse & van, retailer pre-order, dynamic delivery route, billing, cash and returns',async t=>{
+ const {server,db}=createServer({dbPath:':memory:',demo:true});await new Promise(r=>server.listen(0,'127.0.0.1',r));t.after(()=>new Promise(r=>server.close(r)));const base='http://127.0.0.1:'+server.address().port;
+ const rq=async(p,tok=null,m='GET',b=null)=>{const r=await fetch(base+p,{method:m,headers:{...(tok?{Authorization:'Bearer '+tok}:{}),...(b?{'Content-Type':'application/json'}:{})},...(b?{body:JSON.stringify(b)}:{})});const data=await r.json();return {status:r.status,data}};
+ const yes=async(...a)=>{const r=await rq(...a);assert.ok(r.status>=200&&r.status<300,a[0]+' '+r.status+' '+JSON.stringify(r.data));return r.data};
+ const no=async(status,...a)=>{const r=await rq(...a);assert.equal(r.status,status,a[0]+' '+JSON.stringify(r.data));return r.data};
+ const login=async phone=>(await yes('/api/login',null,'POST',{company:'demo',phone,password:'FieldForceDemo!2026'})).token;
+ const A=await login('+919000000000'),M=await login('+919000000001'),E=await login('+919000000108'),D=await login('+919000000109');
+ const date=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()),tomorrow=new Date(Date.parse(date+'T00:00Z')+86400000).toISOString().slice(0,10);
+ const product=(await yes('/api/ops/products',A,'POST',{sku:'BIS-1',name:'Biscuit sample',unitMinor:200})).id;
+ const W=(await yes('/api/dist/locations',A,'POST',{code:'WH2',name:'Secondary warehouse',kind:'warehouse'})).id,V=(await yes('/api/dist/locations',A,'POST',{code:'VAN9',name:'Van 9',kind:'van',owner:'exec8'})).id;
+ await no(403,'/api/dist/locations',E,'POST',{code:'X',name:'X',kind:'warehouse'});
+ const supplier=(await yes('/api/dist/suppliers',A,'POST',{code:'SUP1',name:'Sample supplier'})).id,po=(await yes('/api/dist/purchase',A,'POST',{supplierId:supplier,productId:product,qty:100,unitCost:100,expectedDay:tomorrow})).id;
+ await yes('/api/dist/purchase/'+po,A,'PATCH',{locationId:W,qty:60,reference:'RECEIPT1'});
+ assert.equal((await yes('/api/dist/purchase/'+po,A,'PATCH',{locationId:W,qty:60,reference:'RECEIPT1'})).replayed,true);
+ await no(409,'/api/dist/purchase/'+po,A,'PATCH',{locationId:W,qty:50,reference:'RECEIPT2'});
+ await yes('/api/dist/purchase/'+po,A,'PATCH',{locationId:'main',qty:40,reference:'RECEIPT2'});
+ await yes('/api/dist/transfer',A,'POST',{productId:product,from:W,to:V,qty:20,reason:'Van loading'});
+ let bal=await yes('/api/dist/stock',A);assert.equal(bal.products[0].stock,100);assert.equal(bal.balances.find(x=>x.location===V).onHand,20);
+ assert.equal((await yes('/api/dist/stock',D)).products[0].stock,80);
+ await yes('/api/dist/reorder',A,'POST',{productId:product,minimum:110});assert.equal((await yes('/api/dist/reorder',A))[0].suggested,10);
+ const c1=(await yes('/api/field/shops',A,'POST',{shopCode:'SHOP1',name:'Demo shop one',address:'Synthetic lane',lat:11.01,lon:77.01,userId:'exec8'})).id,c2=(await yes('/api/field/shops',A,'POST',{shopCode:'SHOP2',name:'Demo shop two',address:'Synthetic lane',lat:11.02,lon:77.02,userId:'exec8'})).id,c3=(await yes('/api/field/shops',A,'POST',{shopCode:'SHOP3',name:'Demo shop no order',address:'Synthetic lane',lat:11.03,lon:77.03,userId:'exec8'})).id;
+ async function retailer(id,code){const a=await yes('/api/dist/retailers',M,'POST',{customerId:id,shopCode:code});await yes('/api/retail/activate',null,'POST',{company:'demo',shopCode:code,code:a.invite,password:'SampleRetailer!2026'});return (await yes('/api/retail/login',null,'POST',{company:'demo',shopCode:code,password:'SampleRetailer!2026'})).token}
+ const R=await retailer(c1,'R1'),R2=await retailer(c2,'R2');await no(401,'/api/dist/stock',R);assert.equal((await yes('/api/retail/catalogue',R))[0].available,80);
+ const b={requestId:'r-order-1',day:tomorrow,lines:[{productId:product,quantity:50,expectedUnitMinor:200}]};
+ await no(400,'/api/retail/orders',R,'POST',{...b,day:date});const order=await yes('/api/retail/orders',R,'POST',b);assert.equal(order.totalMinor,10000);assert.equal((await yes('/api/retail/orders',R,'POST',b)).id,order.id);
+ assert.equal((await yes('/api/retail/catalogue',R2))[0].available,30);await no(409,'/api/retail/orders',R2,'POST',{...b,requestId:'other-order'});
+ await no(403,'/api/retail/orders/'+order.id,R2,'POST',{});assert.equal((await yes('/api/retail/orders',R2)).length,0);
+ await no(409,'/api/dist/transfer',A,'POST',{productId:product,from:'main',to:V,qty:40,reason:'Cannot take reserved'});
+ let route=await yes('/api/field/route',M,'POST',{userId:'exec8',day:tomorrow,startMinute:540,dwell:15,speed:30,includeAssigned:true,save:false});
+ assert.equal(route.visits.find(x=>x.customer_id===c1).purpose,'Pre-order delivery');assert.match(route.visits.find(x=>x.customer_id===c3).purpose,/Sales visit/);
+ await yes('/api/dist/preorders/'+order.id,M,'PATCH',{action:'dispatch',assignee:'exec9'});bal=await yes('/api/dist/stock',A);assert.equal(bal.products[0].stock,50);assert.equal(bal.products[0].reserved,0);
+ current: {const driver=await yes('/api/field/route',M,'POST',{userId:'exec9',day:tomorrow,startMinute:540,dwell:15,speed:30,includeAssigned:true,save:true});assert.ok(driver.visits.some(x=>x.customer_id===c1&&x.purpose==='Out for delivery'));}
+ const shift=(await yes('/api/shifts/start',D,'POST',{consent:true,version:'work-location-v1'})).shift.id;await yes('/api/shifts/'+shift+'/visits',D,'POST',{customerId:c1,action:'arrive'});await no(403,'/api/dist/preorders/'+order.id,E,'PATCH',{action:'deliver',note:'Wrong driver'});await yes('/api/dist/preorders/'+order.id,D,'PATCH',{action:'deliver',note:'Synthetic delivery proof'});await yes('/api/shifts/'+shift+'/visits',D,'POST',{customerId:c1,action:'depart'});assert.equal((await yes('/api/retail/orders',R))[0].state,'delivered');
+ const inv=await yes('/api/dist/invoices',M,'POST',{sourceKind:'preorder',sourceId:order.id,dueDay:tomorrow});assert.equal(inv.balanceMinor,10000);assert.equal((await yes('/api/dist/invoices',M,'POST',{sourceKind:'preorder',sourceId:order.id,dueDay:tomorrow})).id,inv.id);
+ const fieldShift=(await yes('/api/shifts/start',E,'POST',{consent:true,version:'work-location-v1'})).shift.id;assert.ok(fieldShift);
+ const receipt=await yes('/api/dist/receipts',E,'POST',{invoiceId:inv.id,amountMinor:10000,method:'cash',reference:'Cash receipt test',requestId:'rc1'});assert.equal(receipt.state,'pending');await no(409,'/api/dist/reconciliation',M,'POST',{collector:'exec8',day:date,expected:0,received:0,note:'Pending collection'});
+ await yes('/api/dist/receipts/'+receipt.id,M,'PATCH',{state:'approved'});const cash=await yes('/api/dist/reconciliation?collector=exec8&day='+date,M);assert.equal(cash.expected,10000);assert.equal((await yes('/api/dist/reconciliation',M,'POST',{collector:'exec8',day:date,expected:10000,received:10000,note:'Cash counted'})).variance,0);
+ const ret=await yes('/api/dist/returns',M,'POST',{invoiceId:inv.id,itemId:inv.lines[0].id,qty:10,condition:'sellable',locationId:W,reason:'Returned in sellable condition'});assert.equal(ret.balanceMinor,-2000);
+ await no(409,'/api/dist/returns',M,'POST',{invoiceId:inv.id,itemId:inv.lines[0].id,qty:41,condition:'damaged',locationId:W,reason:'Over-return test'});
+ assert.equal((await yes('/api/dist/refunds',A,'POST',{invoiceId:inv.id,amountMinor:2000,reference:'Recorded bank refund'})).balanceMinor,0);
+ assert.equal((await yes('/api/dist/stock',A)).products[0].stock,60);
+ const r2=await yes('/api/retail/orders',R2,'POST',{requestId:'r2-01',day:tomorrow,lines:[{productId:product,quantity:5,expectedUnitMinor:200}]});await yes('/api/retail/orders/'+r2.id,R2,'POST',{});assert.equal((await yes('/api/retail/orders',R2))[0].state,'cancelled');
+
+ await yes('/api/dist/offer',A,'POST',{discountBps:1000,holdHours:6});assert.equal((await yes('/api/retail/me',R2)).offer.discount_bps,1000);
+ const prepaid={requestId:'paid-r2',day:tomorrow,prepay:true,expectedBps:1000,lines:[{productId:product,quantity:10,expectedUnitMinor:200}]};
+ await no(409,'/api/retail/orders',R2,'POST',{...prepaid,expectedBps:500});const advance=await yes('/api/retail/orders',R2,'POST',prepaid);assert.equal(advance.totalMinor,1800);assert.equal(advance.advance.gross_minor,2000);assert.equal(advance.advance.discount_minor,200);
+ await no(409,'/api/dist/preorders/'+advance.id,M,'PATCH',{action:'dispatch',assignee:'exec8'});
+ const follow=await yes('/api/field/route',M,'POST',{userId:'exec8',day:tomorrow,startMinute:540,dwell:15,speed:30,includeAssigned:true,save:false});assert.match(follow.visits.find(x=>x.customer_id===c2).purpose,/Payment follow-up/);
+ await no(409,'/api/retail/prepayment',R2,'POST',{orderId:advance.id,amountMinor:2000,method:'bank transfer',reference:'WRONG'});
+ const claim=await yes('/api/retail/prepayment',R2,'POST',{orderId:advance.id,amountMinor:1800,method:'bank transfer',reference:'SYNTHETIC-ADVANCE-01'});assert.equal(claim.state,'submitted');
+ await no(409,'/api/retail/orders/'+advance.id,R2,'POST',{});await no(409,'/api/dist/preorders/'+advance.id,M,'PATCH',{action:'dispatch',assignee:'exec8'});await yes('/api/dist/prepayments/'+claim.id,M,'PATCH',{state:'approved'});
+ const acct=await yes('/api/retail/account',R2);assert.equal(acct.unbilledPrepaymentMinor,1800);assert.equal(acct.invoices.length,0);
+ await yes('/api/dist/preorders/'+advance.id,M,'PATCH',{action:'dispatch',assignee:'exec8'});await yes('/api/dist/preorders/'+advance.id,E,'PATCH',{action:'deliver',note:'Verified prepaid delivery'});
+ const bill=await yes('/api/dist/invoices',M,'POST',{sourceKind:'preorder',sourceId:advance.id,dueDay:tomorrow});assert.equal(bill.totalMinor,1800);assert.equal(bill.paidMinor,1800);assert.equal(bill.balanceMinor,0);
+ const settled=await yes('/api/retail/account',R2);assert.equal(settled.openBalanceMinor,0);assert.equal(settled.unbilledPrepaymentMinor,0);assert.equal(settled.invoices.length,1);assert.equal(settled.invoices[0].paidMinor,1800);
+ assert.equal((await yes('/api/retail/account',R)).invoices.length,1);assert.equal((await yes('/api/retail/account',R)).invoices[0].number,inv.number);
+ await no(409,'/api/dist/receipts',M,'POST',{invoiceId:bill.id,amountMinor:1,method:'cash',reference:'Duplicate-payment attempt',requestId:'dup'});
+ const expiry=await yes('/api/retail/orders',R2,'POST',{...prepaid,requestId:'expiry',lines:[{productId:product,quantity:1,expectedUnitMinor:200}]});db.prepare('UPDATE preorder_offers SET deadline=? WHERE preorder_id=?').run(Date.now()-1000,expiry.id);assert.equal((await yes('/api/retail/orders',R2)).find(x=>x.id===expiry.id).state,'cancelled');
+
+});

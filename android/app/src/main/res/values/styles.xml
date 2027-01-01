@@ -1,0 +1,18 @@
+<resources>
+  <color name="brand">#0B3D2E</color>
+  <style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+    <item name="android:fontFamily">@font/poppins_regular</item>
+    <item name="android:colorAccent">#0F6B4C</item>
+    <item name="android:statusBarColor">#F3F6F2</item>
+    <item name="android:navigationBarColor">#FFFFFF</item>
+    <item name="android:windowLightStatusBar">true</item>
+    <item name="android:windowBackground">#F3F6F2</item>
+  </style>
+  <style name="SheetTheme" parent="AppTheme">
+    <item name="android:windowIsTranslucent">true</item>
+    <item name="android:windowBackground">@android:color/transparent</item>
+    <item name="android:backgroundDimEnabled">true</item>
+    <item name="android:statusBarColor">#00000000</item>
+    <item name="android:windowAnimationStyle">@null</item>
+  </style>
+</resources>

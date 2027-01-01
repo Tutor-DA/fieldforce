@@ -1,0 +1,37 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {createServer} from '../server/app.mjs';import {twilioVerifyFromEnv} from '../server/otp.mjs';
+test('SMS onboarding requires valid invite, explicit employee request and correct OTP (mock only)',async t=>{
+ let requested=0,checked=0;const fake={request:async p=>{requested++;assert.equal(p,'+919111111110');return true;},check:async(p,c)=>{checked++;return p==='+919111111110'&&c==='123456';}};
+ const {server}=createServer({demo:true,dbPath:':memory:',otpProvider:fake});await new Promise(r=>server.listen(0,'127.0.0.1',r));t.after(()=>new Promise(r=>server.close(r)));let base='http://127.0.0.1:'+server.address().port;
+ const req=async(p,tok=null,m='GET',b=null)=>{const r=await fetch(base+p,{method:m,headers:{...(tok?{Authorization:'Bearer '+tok}:{}),...(b?{'Content-Type':'application/json'}:{})},...(b?{body:JSON.stringify(b)}:{})});return{status:r.status,data:await r.json()}};
+ const admin=(await req('/api/login',null,'POST',{company:'demo',phone:'+919000000000',password:'FieldForceDemo!2026'})).data.token;
+ const inv=await req('/api/invite',admin,'POST',{phone:'+919111111110',name:'Synthetic OTP employee',team:'Coimbatore',role:'executive'});assert.equal(inv.status,201);
+ const b={company:'demo',phone:'+919111111110',code:inv.data.code,password:'SecureTestPassword!!'};
+ assert.equal((await req('/api/otp/request',null,'POST',{...b,smsConsent:false})).status,400);assert.equal(requested,0);
+ assert.equal((await req('/api/activate',null,'POST',b)).status,400);
+ assert.equal((await req('/api/otp/request',null,'POST',{...b,smsConsent:true})).status,200);assert.equal(requested,1);
+ assert.equal((await req('/api/otp/request',null,'POST',{...b,smsConsent:true})).status,429);
+ assert.equal((await req('/api/activate',null,'POST',{...b,otp:'999999'})).status,400);
+ assert.equal((await req('/api/activate',null,'POST',{...b,otp:'123456'})).status,200);assert.equal(checked,2);
+ assert.equal((await req('/api/activate',null,'POST',{...b,otp:'123456'})).status,400);
+ assert.equal(twilioVerifyFromEnv({}),null);assert.throws(()=>twilioVerifyFromEnv({FF_OTP_ENABLED:'1'}));
+});
+test('device binding, offline events, exact replay, no-after-end and daily report',async t=>{
+ const {server}=createServer({demo:true,dbPath:':memory:'});await new Promise(r=>server.listen(0,'127.0.0.1',r));t.after(()=>new Promise(r=>server.close(r)));let base='http://127.0.0.1:'+server.address().port;
+ const req=async(p,tok=null,m='GET',b=null)=>{const r=await fetch(base+p,{method:m,headers:{...(tok?{Authorization:'Bearer '+tok}:{}),...(b?{'Content-Type':'application/json'}:{})},...(b?{body:JSON.stringify(b)}:{})});return{status:r.status,data:await r.json()}};
+ const login=async(phone,deviceId)=>(await req('/api/login',null,'POST',{company:'demo',phone,password:'FieldForceDemo!2026',deviceId})).data.token;
+ const a=await login('+919000000108','device-a-work-example-0001'),other=await login('+919000000108','device-b-work-example-0002'),manager=await login('+919000000001','manager-example-device-0001');
+ const sr=await req('/api/shifts/start',a,'POST',{consent:true,version:'work-location-v1'});assert.equal(sr.status,201);const s=sr.data.shift;
+ assert.equal((await req('/api/shifts/start',other,'POST',{consent:true,version:'work-location-v1'})).status,409);
+ assert.equal((await req('/api/shifts/'+s.id+'/points',other,'POST',{points:[{id:'x',t:Date.now(),lat:11,lon:77,accuracy:10}]})).status,403);
+ const now=Date.now(),arrive={id:'arrival-test',t:now,kind:'arrive',payload:{customerId:'c0'}},depart={id:'depart-test',t:now+5,kind:'depart',payload:{customerId:'c0'}},order={id:'order-event-test',t:now+10,kind:'order',payload:{customerId:'c0',item:'Offline sample',quantity:2,unitCents:450}};
+ const r=await req('/api/shifts/'+s.id+'/events',a,'POST',{events:[arrive,depart,order]});assert.equal(r.status,200);assert.equal(r.data.accepted.length,3);
+ assert.equal((await req('/api/shifts/'+s.id+'/events',a,'POST',{events:[arrive,depart,order]})).status,200);
+ const detail=await req('/api/history/'+s.id,manager);assert.equal(detail.data.visits.length,1);assert.equal(detail.data.orders.length,1);assert.equal(detail.data.orderValue,9);
+ const conflict={...order,payload:{...order.payload,quantity:8}};assert.equal((await req('/api/shifts/'+s.id+'/events',a,'POST',{events:[conflict]})).status,409);
+ const end=Math.max(Date.now(),now+10);assert.equal((await req('/api/shifts/'+s.id+'/end',a,'POST',{time:end})).status,200);
+ const after={...order,id:'after-shift',t:end+1};assert.equal((await req('/api/shifts/'+s.id+'/events',a,'POST',{events:[after]})).status,400);
+ const again=await req('/api/shifts/start',a,'POST',{consent:true,version:'work-location-v1'});assert.equal(again.status,201);assert.notEqual(again.data.shift.id,s.id);
+ const d=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()),team=(await req('/api/team?day='+d,manager)).data.find(x=>x.id==='exec8');assert.equal(team.shifts.length,2);assert.equal(team.orders,1);
+ const report=await req('/api/ops/report?from='+d+'&to='+d,manager);assert.equal(report.status,200);assert.equal(report.data.rows.find(x=>x.id==='exec8').orders,1);
+ assert.equal((await req('/api/ops/report?from='+d+'&to='+d,a)).status,403);
+});

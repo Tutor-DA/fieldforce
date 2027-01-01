@@ -1,0 +1,20 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {createServer} from '../server/app.mjs';
+test('bulk setup is atomic, company-scoped and seat-limited',async t=>{
+ const {server,db}=createServer({dbPath:':memory:',demo:true});await new Promise(r=>server.listen(0,'127.0.0.1',r));t.after(()=>new Promise(r=>server.close(r)));const base='http://127.0.0.1:'+server.address().port;
+ const req=async(p,tok=null,m='GET',b=null)=>{let r=await fetch(base+p,{method:m,headers:{...(tok?{Authorization:'Bearer '+tok}:{}),...(b?{'Content-Type':'application/json'}:{})},...(b?{body:JSON.stringify(b)}:{})});return {status:r.status,data:await r.json()}};
+ const login=async ph=>(await req('/api/login',null,'POST',{company:'demo',phone:ph,password:'FieldForceDemo!2026'})).data.token;
+ const admin=await login('+919000000000'),manager=await login('+919000000001');
+ db.prepare('INSERT INTO tenant_entitlements VALUES(?,?,?,?)').run('demo',11,'Synthetic Starter',Date.now());
+ assert.equal((await req('/api/ops/license',manager)).data.remaining,1);
+ const one={phone:'+919333333331',name:'Test bulk row',team:'Coimbatore'},two={phone:'+919333333332',name:'Seat overflow',team:'Coimbatore'};
+ assert.equal((await req('/api/ops/bulk',manager,'POST',{kind:'employees',rows:[one]})).status,403);
+ assert.equal((await req('/api/ops/bulk',admin,'POST',{kind:'employees',rows:[one,two]})).status,409);
+ assert.equal((await req('/api/ops/bulk',admin,'POST',{kind:'employees',rows:[one]})).status,201);
+ assert.equal((await req('/api/ops/license',admin)).data.remaining,0);
+ assert.equal((await req('/api/invite',admin,'POST',{...two,role:'executive'})).status,409);
+ const ok={sku:'ABC',name:'Sample',unit_minor:'100'},bad={sku:'ABC',name:'Duplicate',unit_minor:'200'};
+ assert.equal((await req('/api/ops/bulk',manager,'POST',{kind:'products',rows:[ok,bad]})).status,409);
+ assert.equal((await req('/api/ops/products',manager)).data.length,0);
+ assert.equal((await req('/api/ops/bulk',manager,'POST',{kind:'products',rows:[ok]})).status,201);
+ assert.equal((await req('/api/ops/products',manager)).data.length,1);
+});

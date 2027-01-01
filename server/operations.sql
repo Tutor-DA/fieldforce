@@ -1,0 +1,70 @@
+CREATE TABLE IF NOT EXISTS products(id TEXT PRIMARY KEY,tenant TEXT NOT NULL REFERENCES tenants(id),sku TEXT NOT NULL,name TEXT NOT NULL,unit_cents INTEGER NOT NULL CHECK(unit_cents>=0),active INTEGER NOT NULL DEFAULT 1,UNIQUE(tenant,sku));
+CREATE TABLE IF NOT EXISTS territories(id TEXT PRIMARY KEY,tenant TEXT NOT NULL REFERENCES tenants(id),team TEXT NOT NULL,name TEXT NOT NULL,description TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS visit_plan(id TEXT PRIMARY KEY,tenant TEXT NOT NULL REFERENCES tenants(id),user_id TEXT NOT NULL REFERENCES users(id),customer_id TEXT NOT NULL REFERENCES customers(id),day TEXT NOT NULL,scheduled_minute INTEGER CHECK(scheduled_minute>=0 AND scheduled_minute<1440),priority INTEGER NOT NULL CHECK(priority BETWEEN 1 AND 5),notes TEXT NOT NULL,state TEXT NOT NULL CHECK(state IN ('planned','completed','cancelled')),created INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS plan_day ON visit_plan(tenant,day,user_id);
+CREATE TABLE IF NOT EXISTS leads(id TEXT PRIMARY KEY,tenant TEXT NOT NULL REFERENCES tenants(id),user_id TEXT NOT NULL REFERENCES users(id),customer_id TEXT REFERENCES customers(id),name TEXT NOT NULL,stage TEXT NOT NULL CHECK(stage IN ('new','contacted','qualified','proposal','won','lost')),next_followup TEXT,note TEXT NOT NULL,updated INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS expense_claims(id TEXT PRIMARY KEY,tenant TEXT NOT NULL REFERENCES tenants(id),user_id TEXT NOT NULL REFERENCES users(id),shift_id TEXT NOT NULL REFERENCES shifts(id),category TEXT NOT NULL,amount_minor INTEGER NOT NULL CHECK(amount_minor>0),note TEXT NOT NULL,created INTEGER NOT NULL,state TEXT NOT NULL CHECK(state IN ('submitted','approved','rejected')),review_note TEXT);
+CREATE TABLE IF NOT EXISTS targets(id TEXT PRIMARY KEY,tenant TEXT NOT NULL REFERENCES tenants(id),user_id TEXT NOT NULL REFERENCES users(id),month TEXT NOT NULL,visits INTEGER NOT NULL,orders INTEGER NOT NULL,revenue_minor INTEGER NOT NULL,UNIQUE(tenant,user_id,month));
+CREATE TABLE IF NOT EXISTS payment_records(id TEXT PRIMARY KEY,tenant TEXT NOT NULL REFERENCES tenants(id),order_id TEXT NOT NULL REFERENCES orders(id),amount_minor INTEGER NOT NULL CHECK(amount_minor>0),method TEXT NOT NULL,reference TEXT NOT NULL,created INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS work_events(id TEXT PRIMARY KEY,shift_id TEXT NOT NULL REFERENCES shifts(id),t INTEGER NOT NULL,kind TEXT NOT NULL,hash TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS tenant_settings(tenant TEXT PRIMARY KEY REFERENCES tenants(id),currency TEXT NOT NULL DEFAULT 'INR',minor_digits INTEGER NOT NULL DEFAULT 2,timezone TEXT NOT NULL DEFAULT 'Asia/Kolkata');
+CREATE INDEX IF NOT EXISTS work_event_shift ON work_events(shift_id,t);
+CREATE TABLE IF NOT EXISTS delivery_assignments(order_id TEXT PRIMARY KEY REFERENCES orders(id),tenant TEXT NOT NULL REFERENCES tenants(id),assignee TEXT NOT NULL REFERENCES users(id),assigned_at INTEGER NOT NULL,confirmed_at INTEGER,proof_note TEXT);
+CREATE TABLE IF NOT EXISTS order_catalogue(order_id TEXT PRIMARY KEY REFERENCES orders(id),product_id TEXT NOT NULL REFERENCES products(id));
+CREATE TABLE IF NOT EXISTS inventory(tenant TEXT NOT NULL REFERENCES tenants(id),product_id TEXT NOT NULL REFERENCES products(id),stock INTEGER NOT NULL CHECK(stock>=0),PRIMARY KEY(tenant,product_id));
+CREATE TABLE IF NOT EXISTS stock_movements(id TEXT PRIMARY KEY,tenant TEXT NOT NULL REFERENCES tenants(id),product_id TEXT NOT NULL REFERENCES products(id),delta INTEGER NOT NULL,reason TEXT NOT NULL,actor TEXT NOT NULL,created INTEGER NOT NULL);
+
+CREATE TABLE IF NOT EXISTS session_devices(session_hash TEXT PRIMARY KEY REFERENCES sessions(hash) ON DELETE CASCADE,device_id TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS shift_devices(shift_id TEXT PRIMARY KEY REFERENCES shifts(id) ON DELETE CASCADE,device_id TEXT NOT NULL);
+
+CREATE TABLE IF NOT EXISTS otp_requests(invite_hash TEXT PRIMARY KEY REFERENCES invites(hash) ON DELETE CASCADE,expires INTEGER NOT NULL,attempts INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS tenant_entitlements(tenant TEXT PRIMARY KEY REFERENCES tenants(id),seat_limit INTEGER NOT NULL CHECK(seat_limit BETWEEN 1 AND 10000),plan TEXT NOT NULL,updated INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS shift_transport(shift_id TEXT PRIMARY KEY REFERENCES shifts(id) ON DELETE CASCADE,vehicle TEXT NOT NULL CHECK(vehicle IN ('van','car','motorcycle','bicycle','walking','truck','unknown')));
+CREATE TABLE IF NOT EXISTS user_profiles(user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,employee_code TEXT NOT NULL DEFAULT '',department TEXT NOT NULL DEFAULT '',job_title TEXT NOT NULL DEFAULT '',work_email TEXT NOT NULL DEFAULT '',preferred_locale TEXT NOT NULL DEFAULT '');
+CREATE TABLE IF NOT EXISTS tenant_locale(tenant TEXT PRIMARY KEY REFERENCES tenants(id) ON DELETE CASCADE,country TEXT NOT NULL,locale TEXT NOT NULL,distance_unit TEXT NOT NULL CHECK(distance_unit IN ('km','mi')));
+
+CREATE TABLE IF NOT EXISTS shop_assignments(customer_id TEXT PRIMARY KEY REFERENCES customers(id),tenant TEXT NOT NULL REFERENCES tenants(id),user_id TEXT NOT NULL REFERENCES users(id),shop_code TEXT NOT NULL,contact TEXT NOT NULL,phone TEXT NOT NULL,updated INTEGER NOT NULL,UNIQUE(tenant,shop_code));
+CREATE INDEX IF NOT EXISTS shop_owner ON shop_assignments(tenant,user_id);
+CREATE TABLE IF NOT EXISTS visit_sequences(plan_id TEXT PRIMARY KEY REFERENCES visit_plan(id),seq INTEGER NOT NULL,eta_minute INTEGER NOT NULL,created INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS order_baskets(id TEXT PRIMARY KEY,tenant TEXT NOT NULL REFERENCES tenants(id),user_id TEXT NOT NULL REFERENCES users(id),shift_id TEXT NOT NULL REFERENCES shifts(id),customer_id TEXT NOT NULL REFERENCES customers(id),request_id TEXT NOT NULL,hash TEXT NOT NULL,created INTEGER NOT NULL,UNIQUE(tenant,user_id,request_id));
+CREATE TABLE IF NOT EXISTS basket_lines(basket_id TEXT NOT NULL REFERENCES order_baskets(id),order_id TEXT PRIMARY KEY REFERENCES orders(id));
+CREATE INDEX IF NOT EXISTS basket_tenant ON order_baskets(tenant,user_id,created);
+
+CREATE TABLE IF NOT EXISTS stock_locations(id TEXT PRIMARY KEY,tenant TEXT NOT NULL REFERENCES tenants(id),code TEXT NOT NULL,name TEXT NOT NULL,kind TEXT NOT NULL CHECK(kind IN ('warehouse','van')),owner TEXT REFERENCES users(id),UNIQUE(tenant,code));
+CREATE TABLE IF NOT EXISTS location_stock(location_id TEXT NOT NULL REFERENCES stock_locations(id),product_id TEXT NOT NULL REFERENCES products(id),qty INTEGER NOT NULL CHECK(qty>=0),PRIMARY KEY(location_id,product_id));
+CREATE TABLE IF NOT EXISTS location_movements(id TEXT PRIMARY KEY,tenant TEXT NOT NULL,product_id TEXT NOT NULL,from_location TEXT,to_location TEXT,qty INTEGER NOT NULL CHECK(qty>0),reason TEXT NOT NULL,actor TEXT NOT NULL,created INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS field_allocations(order_id TEXT NOT NULL REFERENCES orders(id),location_id TEXT NOT NULL,qty INTEGER NOT NULL CHECK(qty>0),PRIMARY KEY(order_id,location_id));
+CREATE TABLE IF NOT EXISTS retailer_accounts(id TEXT PRIMARY KEY,tenant TEXT NOT NULL REFERENCES tenants(id),customer_id TEXT NOT NULL UNIQUE REFERENCES customers(id),shop_code TEXT NOT NULL,password TEXT,invite_hash TEXT,invite_expires INTEGER,enabled INTEGER NOT NULL DEFAULT 1,UNIQUE(tenant,shop_code));
+CREATE TABLE IF NOT EXISTS retailer_sessions(hash TEXT PRIMARY KEY,account_id TEXT NOT NULL REFERENCES retailer_accounts(id),expires INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS preorders(id TEXT PRIMARY KEY,tenant TEXT NOT NULL REFERENCES tenants(id),customer_id TEXT NOT NULL REFERENCES customers(id),retailer_id TEXT NOT NULL REFERENCES retailer_accounts(id),request_id TEXT NOT NULL,hash TEXT NOT NULL,requested_day TEXT NOT NULL,created INTEGER NOT NULL,state TEXT NOT NULL CHECK(state IN ('reserved','dispatched','delivered','cancelled')),assignee TEXT REFERENCES users(id),dispatch_at INTEGER,delivered_at INTEGER,proof TEXT,UNIQUE(retailer_id,request_id));
+CREATE INDEX IF NOT EXISTS preorder_day ON preorders(tenant,requested_day,state);
+CREATE TABLE IF NOT EXISTS preorder_lines(id TEXT PRIMARY KEY,preorder_id TEXT NOT NULL REFERENCES preorders(id),product_id TEXT NOT NULL REFERENCES products(id),sku TEXT NOT NULL,name TEXT NOT NULL,qty INTEGER NOT NULL CHECK(qty>0),unit_minor INTEGER NOT NULL CHECK(unit_minor>=0));
+CREATE TABLE IF NOT EXISTS preorder_allocations(line_id TEXT NOT NULL REFERENCES preorder_lines(id),location_id TEXT NOT NULL,qty INTEGER NOT NULL CHECK(qty>0),PRIMARY KEY(line_id,location_id));
+CREATE TABLE IF NOT EXISTS order_dispositions(id TEXT PRIMARY KEY,tenant TEXT NOT NULL,source_kind TEXT NOT NULL,source_id TEXT NOT NULL,product_id TEXT NOT NULL,qty INTEGER NOT NULL CHECK(qty>0),condition TEXT NOT NULL CHECK(condition IN ('sellable','damaged')),reason TEXT NOT NULL,actor TEXT NOT NULL,created INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS suppliers(id TEXT PRIMARY KEY,tenant TEXT NOT NULL,code TEXT NOT NULL,name TEXT NOT NULL,contact TEXT NOT NULL,UNIQUE(tenant,code));
+CREATE TABLE IF NOT EXISTS supplier_pos(id TEXT PRIMARY KEY,tenant TEXT NOT NULL,supplier_id TEXT NOT NULL REFERENCES suppliers(id),product_id TEXT NOT NULL,qty INTEGER NOT NULL CHECK(qty>0),received INTEGER NOT NULL DEFAULT 0,unit_cost INTEGER NOT NULL,expected_day TEXT NOT NULL,created INTEGER NOT NULL,state TEXT NOT NULL CHECK(state IN ('open','received','cancelled')));
+CREATE TABLE IF NOT EXISTS supplier_receipts(id TEXT PRIMARY KEY,tenant TEXT NOT NULL,po_id TEXT NOT NULL REFERENCES supplier_pos(id),location_id TEXT NOT NULL,qty INTEGER NOT NULL,reference TEXT NOT NULL,created INTEGER NOT NULL,UNIQUE(tenant,po_id,reference));
+CREATE TABLE IF NOT EXISTS reorder_policy(tenant TEXT NOT NULL,product_id TEXT NOT NULL,min_qty INTEGER NOT NULL,PRIMARY KEY(tenant,product_id));
+CREATE TABLE IF NOT EXISTS invoice_counter(tenant TEXT PRIMARY KEY,next_no INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS dist_invoices(id TEXT PRIMARY KEY,tenant TEXT NOT NULL,number INTEGER NOT NULL,source_kind TEXT NOT NULL CHECK(source_kind IN ('basket','preorder')),source_id TEXT NOT NULL,customer_id TEXT NOT NULL,team TEXT NOT NULL,seller_name TEXT NOT NULL,customer_name TEXT NOT NULL,customer_address TEXT NOT NULL,currency TEXT NOT NULL,minor_digits INTEGER NOT NULL,due_day TEXT NOT NULL,created INTEGER NOT NULL,UNIQUE(tenant,number),UNIQUE(tenant,source_kind,source_id));
+CREATE TABLE IF NOT EXISTS invoice_items(id TEXT PRIMARY KEY,invoice_id TEXT NOT NULL REFERENCES dist_invoices(id),source_line TEXT NOT NULL,product_id TEXT NOT NULL,description TEXT NOT NULL,qty INTEGER NOT NULL,unit_minor INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS invoice_receipts(id TEXT PRIMARY KEY,tenant TEXT NOT NULL,invoice_id TEXT NOT NULL REFERENCES dist_invoices(id),request_id TEXT NOT NULL,amount_minor INTEGER NOT NULL,method TEXT NOT NULL,reference TEXT NOT NULL,collector TEXT NOT NULL,state TEXT NOT NULL CHECK(state IN ('pending','approved','rejected')),created INTEGER NOT NULL,reviewed INTEGER,UNIQUE(tenant,request_id));
+CREATE TABLE IF NOT EXISTS invoice_credits(id TEXT PRIMARY KEY,tenant TEXT NOT NULL,invoice_id TEXT NOT NULL,invoice_item TEXT NOT NULL,qty INTEGER NOT NULL,amount_minor INTEGER NOT NULL,disposition_id TEXT NOT NULL REFERENCES order_dispositions(id),created INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS invoice_refunds(id TEXT PRIMARY KEY,tenant TEXT NOT NULL,invoice_id TEXT NOT NULL,amount_minor INTEGER NOT NULL,reference TEXT NOT NULL,created INTEGER NOT NULL,UNIQUE(tenant,invoice_id,reference));
+CREATE TABLE IF NOT EXISTS cash_reconciliations(id TEXT PRIMARY KEY,tenant TEXT NOT NULL,collector TEXT NOT NULL,day TEXT NOT NULL,expected INTEGER NOT NULL,received INTEGER NOT NULL,note TEXT NOT NULL,created INTEGER NOT NULL,UNIQUE(tenant,collector,day));
+CREATE TABLE IF NOT EXISTS cash_reconciled_receipts(receipt_id TEXT PRIMARY KEY REFERENCES invoice_receipts(id),reconciliation_id TEXT NOT NULL REFERENCES cash_reconciliations(id));
+CREATE TABLE IF NOT EXISTS route_purpose(plan_id TEXT PRIMARY KEY REFERENCES visit_plan(id),purpose TEXT NOT NULL);
+
+CREATE TABLE IF NOT EXISTS prepaid_offer_settings(tenant TEXT PRIMARY KEY REFERENCES tenants(id),discount_bps INTEGER NOT NULL CHECK(discount_bps BETWEEN 0 AND 5000),hold_hours INTEGER NOT NULL CHECK(hold_hours BETWEEN 1 AND 48));
+CREATE TABLE IF NOT EXISTS preorder_offers(preorder_id TEXT PRIMARY KEY REFERENCES preorders(id),discount_bps INTEGER NOT NULL,gross_minor INTEGER NOT NULL,discount_minor INTEGER NOT NULL,deadline INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS prepayment_claims(id TEXT PRIMARY KEY,tenant TEXT NOT NULL,preorder_id TEXT NOT NULL REFERENCES preorders(id),amount_minor INTEGER NOT NULL,method TEXT NOT NULL,reference TEXT NOT NULL,state TEXT NOT NULL CHECK(state IN ('submitted','approved','rejected','refunded')),created INTEGER NOT NULL,reviewed INTEGER,refund_reference TEXT,UNIQUE(tenant,reference));
+CREATE INDEX IF NOT EXISTS prepayment_order ON prepayment_claims(preorder_id,state);
+
+CREATE TABLE IF NOT EXISTS user_security(user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,secret TEXT NOT NULL,enabled INTEGER NOT NULL DEFAULT 0,last_step INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS shift_breaks(id TEXT PRIMARY KEY,shift_id TEXT NOT NULL REFERENCES shifts(id) ON DELETE CASCADE,start INTEGER NOT NULL,finish INTEGER);
+CREATE UNIQUE INDEX IF NOT EXISTS one_open_break ON shift_breaks(shift_id) WHERE finish IS NULL;
+CREATE INDEX IF NOT EXISTS breaks_shift ON shift_breaks(shift_id,start);
+CREATE TABLE IF NOT EXISTS shift_summaries(shift_id TEXT PRIMARY KEY REFERENCES shifts(id) ON DELETE CASCADE,distance_km REAL NOT NULL,gaps INTEGER NOT NULL,saved INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS visit_checks(visit_id TEXT PRIMARY KEY REFERENCES visits(id) ON DELETE CASCADE,location TEXT NOT NULL,shop_meters INTEGER);
+CREATE INDEX IF NOT EXISTS audit_tenant ON audit(tenant,id);
+CREATE INDEX IF NOT EXISTS shifts_user ON shifts(user_id,start);
