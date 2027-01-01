@@ -2,7 +2,23 @@
 
 This is the work we would like help with. There are no promised dates. To take something, open an [issue](https://github.com/Tutor-DA/fieldforce/issues) and say so.
 
-## Good first tasks
+## Ready to start
+Each of these has its own page with a simple explanation, the place to begin in the code, and when it is finished.
+
+| Task | Level |
+|---|---|
+| [A test bench for comparing route methods](https://github.com/Tutor-DA/fieldforce/issues/1) | Easy |
+| [Test the Android app on a real phone](https://github.com/Tutor-DA/fieldforce/issues/9) | Easy, no coding |
+| [Improve long routes with 2-opt](https://github.com/Tutor-DA/fieldforce/issues/2) | Easy to medium |
+| [Make the first translation possible](https://github.com/Tutor-DA/fieldforce/issues/10) | Medium |
+| [Choose the best warehouse or van for each order](https://github.com/Tutor-DA/fieldforce/issues/8) | Medium |
+| [Suggest when and how much to reorder](https://github.com/Tutor-DA/fieldforce/issues/6) | Medium |
+| [Forecast what each shop will need](https://github.com/Tutor-DA/fieldforce/issues/7) | Medium |
+| [Shop opening hours and delivery times](https://github.com/Tutor-DA/fieldforce/issues/4) | Medium to hard |
+| [A fair division of shops between sales staff](https://github.com/Tutor-DA/fieldforce/issues/5) | Medium to hard |
+| [Plan routes for many vans together](https://github.com/Tutor-DA/fieldforce/issues/3) | Hard |
+
+## More small tasks
 - Try the demo on Mac or Linux and improve the setup steps
 - Test the website in different browsers and on small phones
 - Improve the guides, or translate one
