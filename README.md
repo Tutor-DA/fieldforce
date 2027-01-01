@@ -54,6 +54,7 @@ flowchart LR
 - **Sales:** shops, leads, visits, targets, product list, orders
 - **Stock:** warehouses, vans, reservations, transfers, reorder levels, suppliers
 - **Dealer operations:** orders from shops, optional discount for paying early, delivery routes, invoices, credits, refunds, cash handover
+- **Optional bring-your-own AI:** administrators and managers connect OpenAI, Claude, Gemini, OpenRouter or an operator-configured compatible endpoint for previewed, permission-scoped aggregate reports and read-only workflow guidance. [Setup and limitations](docs/AI-ASSISTANT.md).
 - **Works with weak internet:** the phone keeps entries and sends them later
 - **Many companies on one server**, each kept separate; different countries, currencies and time zones
 - **Security and privacy:** two-step sign-in, activity log, encrypted backups, download or erase a person's records

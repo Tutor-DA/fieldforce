@@ -46,3 +46,6 @@ Each of these has its own page with a simple explanation, the place to begin in 
 - Better delivery planning with van capacity and traffic
 - Optional online payment through the company's own provider
 - iPhone app
+
+## Optional AI assistant contributions
+- [AI setup and contributor guide](docs/AI-ASSISTANT.md): mock-tested read-only reports with bring-your-own provider keys. Help with provider compatibility tests, localized reports, deterministic data visualizations and human-confirmed workflow proposals. No automated business mutations or personal-data export.

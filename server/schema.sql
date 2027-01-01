@@ -13,3 +13,7 @@ CREATE TABLE IF NOT EXISTS visits(id TEXT PRIMARY KEY,shift_id TEXT NOT NULL REF
 CREATE UNIQUE INDEX IF NOT EXISTS one_open_visit ON visits(shift_id) WHERE depart IS NULL;
 CREATE TABLE IF NOT EXISTS orders(id TEXT PRIMARY KEY,shift_id TEXT NOT NULL REFERENCES shifts(id),customer_id TEXT NOT NULL REFERENCES customers(id),item TEXT NOT NULL,qty INTEGER NOT NULL,unit_cents INTEGER NOT NULL,created INTEGER NOT NULL,status TEXT NOT NULL CHECK(status IN ('ordered','dispatched','delivered','cancelled')));
 CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY,tenant TEXT NOT NULL,user_id TEXT NOT NULL,event TEXT NOT NULL,t INTEGER NOT NULL);
+
+-- Optional external AI, disabled by default; credentials encrypted by server master key.
+CREATE TABLE IF NOT EXISTS ai_company_policy(tenant TEXT PRIMARY KEY REFERENCES tenants(id) ON DELETE CASCADE,enabled INTEGER NOT NULL CHECK(enabled IN (0,1)));
+CREATE TABLE IF NOT EXISTS ai_user_settings(tenant TEXT NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,provider TEXT NOT NULL,model TEXT NOT NULL,secret TEXT NOT NULL,updated INTEGER NOT NULL);
