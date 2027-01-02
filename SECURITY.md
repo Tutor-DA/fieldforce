@@ -1,6 +1,6 @@
 # Security
 
-FieldForce handles staff locations and business records, so please report security problems **privately**, not in a public issue.
+FieldForce DA handles staff locations and business records, so please report security problems **privately**, not in a public issue.
 
 Use the [private report form](https://github.com/Tutor-DA/fieldforce/security/advisories/new). Tell us what you found, how to repeat it, and which version you used. Use only invented data, on your own copy. Never test on somebody else's system.
 

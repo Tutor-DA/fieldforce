@@ -1,4 +1,6 @@
-# FieldForce
+# FieldForce DA
+
+Formerly FieldForce. The public product name is now FieldForce DA; the GitHub repository address, Android application ID, launch commands and database formats remain unchanged. Existing authenticator entries may still display FieldForce; their issuer and codes are intentionally unchanged.
 
 **Open source software for dealers, distributors and their field sales teams.**
 Published by **TutorDA Private Limited** on **1 January 2027**. Licence: [Apache 2.0](LICENSE).
@@ -7,15 +9,15 @@ Published by **TutorDA Private Limited** on **1 January 2027**. Licence: [Apache
 
 > **This is the first public draft (version 0.8.0).** The main features work and have automatic tests, but it has not been tested on a real phone or used by a real company. Please try it with the demo data, and do not use it for real staff or real customers yet. See [What is not ready](#what-is-not-ready).
 
-From today FieldForce is an open source project. Anyone may download it, use it, change it and share it. **We welcome developers, designers, testers, translators and people who run a dealership or distribution business.** See [Join the project](#join-the-project).
+FieldForce DA has been open source since 1 January 2027. Anyone may download it, use it, change it and share it. **We welcome developers, designers, testers, translators and people who run a dealership or distribution business.** See [Join the project](#join-the-project).
 
-![The Android app for field staff](docs/screenshots/app-1.jpg)
+![Earlier FieldForce interface for Android field staff](docs/screenshots/app-1.jpg)
 
 ## Why we built it
 
 A dealer or distributor buys from suppliers, keeps stock in a warehouse, loads vans, and sells to many small shops. Much of this is often run on phone calls, paper and spreadsheets. So simple questions are hard to answer: Who is visiting which shop? Is the item really in stock? Which shop still has to pay?
 
-FieldForce puts the whole chain in one system, so that everyone works from the same stock, the same orders and the same accounts.
+FieldForce DA puts the whole chain in one system, so that everyone works from the same stock, the same orders and the same accounts.
 
 ## How it works
 
@@ -61,7 +63,7 @@ flowchart LR
 
 ![Warehouse and van stock](docs/screenshots/distributor.png)
 
-More pictures: [app](docs/screenshots/app-2.jpg), [daily route](docs/screenshots/route.png), [shop portal](docs/screenshots/shop-portal.png).
+More pictures from the original interface (before the name change): [app](docs/screenshots/app-2.jpg), [daily route](docs/screenshots/route.png), [shop portal](docs/screenshots/shop-portal.png).
 
 ## Try it in two minutes
 
@@ -111,7 +113,7 @@ These are listed as work to do in the [ROADMAP](ROADMAP.md).
 
 ## Our promise on tracking people
 
-FieldForce is for work only. The employee starts tracking, sees a notification the whole time, can take a break, and can stop. There is no hidden or remote tracking. **We will not accept changes that add secret tracking or remove these protections.** If you use FieldForce, you must tell your staff clearly and follow the law in your country.
+FieldForce DA is for work only. The employee starts tracking, sees a notification the whole time, can take a break, and can stop. There is no hidden or remote tracking. **We will not accept changes that add secret tracking or remove these protections.** If you use FieldForce DA, you must tell your staff clearly and follow the law in your country.
 
 ## Join the project
 
@@ -127,8 +129,8 @@ Start with [CONTRIBUTING](CONTRIBUTING.md), choose something from the [ROADMAP](
 
 ## Licence
 
-Copyright 2027 TutorDA Private Limited. FieldForce is free under the [Apache License 2.0](LICENSE).
+Copyright 2027 TutorDA Private Limited. FieldForce DA is free under the [Apache License 2.0](LICENSE).
 
 In short: you may use it for anything, including business, and you may change and sell it. Keep the licence and the [NOTICE](NOTICE) file, and say which files you changed. It comes without any warranty. The licence text is what counts; this is only a summary.
 
-The licence does not give permission to use the TutorDA name or logo as your own. The map library and the font have their own licences, listed in [NOTICE](NOTICE).
+The licence does not give permission to use the TutorDA or FieldForce DA name or logo as your own. The map library and the font have their own licences, listed in [NOTICE](NOTICE).

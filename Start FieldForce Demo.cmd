@@ -7,7 +7,7 @@ if errorlevel 1 (
  exit /b 1
 )
 set FF_DB=data/demo.db
-echo Open http://127.0.0.1:8787 in your browser.
+echo FieldForce DA - open http://127.0.0.1:8787 in your browser.
 echo This is synthetic demo data only.
 node server/app.mjs --demo
 pause

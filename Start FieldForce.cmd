@@ -6,6 +6,6 @@ if errorlevel 1 (
  pause
  exit /b 1
 )
-echo Open http://127.0.0.1:8787 - local development, not a production service.
+echo FieldForce DA - open http://127.0.0.1:8787 - local development, not a production service.
 node server/app.mjs
 pause

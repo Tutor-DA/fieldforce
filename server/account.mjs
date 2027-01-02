@@ -53,7 +53,7 @@ export async function handleAccount({db,u,p,m,url,body,audit}){
   fail(400,'Unknown action');
  }
  if(p==='/api/audit'&&m==='GET'){admin(u);const before=Number(url.searchParams.get('before'))||Number.MAX_SAFE_INTEGER;
-  return ok(db.prepare("SELECT a.id,a.t,a.event,coalesce(x.name,'FieldForce') name,x.role FROM audit a LEFT JOIN users x ON x.id=a.user_id WHERE a.tenant=? AND a.id<? ORDER BY a.id DESC LIMIT 100").all(u.tenant,before));}
+  return ok(db.prepare("SELECT a.id,a.t,a.event,coalesce(x.name,'FieldForce DA') name,x.role FROM audit a LEFT JOIN users x ON x.id=a.user_id WHERE a.tenant=? AND a.id<? ORDER BY a.id DESC LIMIT 100").all(u.tenant,before));}
  if(p==='/api/privacy-settings'){admin(u);if(m==='GET')return ok({retentionDays:db.prepare('SELECT retention_days d FROM tenants WHERE id=?').get(u.tenant).d??30});
   if(m==='PATCH'){const b=await body();if(!Number.isInteger(b.retentionDays)||b.retentionDays<1||b.retentionDays>365)fail(400,'Choose 1 to 365 days');tx(db,()=>{db.prepare('UPDATE tenants SET retention_days=? WHERE id=?').run(b.retentionDays,u.tenant);audit('GPS kept for '+b.retentionDays+' days');});return ok({ok:true});}}
  const match=p.match(/^\/api\/users\/([A-Za-z0-9-]+)\/(export|reset|enable|erase)$/);if(!match)return null;

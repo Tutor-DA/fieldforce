@@ -1,4 +1,4 @@
-> **Note, 1 January 2027:** this is the development record from before FieldForce became open source. Files named under `dist/` and `docs/qa/` are not in this repository.
+> **Note, 1 January 2027:** this is the development record from before the project (now FieldForce DA) became open source. Files named under `dist/` and `docs/qa/` are not in this repository.
 
 # FieldForce V0.1 integrated pilot — QA results (30 December 2026)
 ## Verified

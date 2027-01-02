@@ -1,4 +1,4 @@
-# FieldForce 0.4 | Shop sales and distribution
+# FieldForce DA 0.4 | Shop sales and distribution
 ## Manager / admin workflow
 1. Register employees (Admin > invite or Sales operations > Bulk setup). Employee work phone follows E.164.
 2. Sales operations > Shop sales & daily routes: register a shop, choose executive, supply unique code, address and verified latitude/longitude. Existing shops can be mapped. Admin can download CSV and import up to 500 assigned shops per transaction. Use international staff work numbers. Invalid or duplicate rows roll back the entire batch.
