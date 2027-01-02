@@ -1,4 +1,4 @@
-/* FieldForce look: field green, marigold for the one main action, Poppins. Same colours as the Android app (Ui.java). */
+/* FieldForce DA look: field green, marigold for the one main action, Poppins. Same colours as the Android app (Ui.java). */
 @font-face{font-family:Poppins;src:url(/fonts/Poppins-Regular.ttf);font-weight:400;font-display:swap}
 @font-face{font-family:Poppins;src:url(/fonts/Poppins-Medium.ttf);font-weight:500;font-display:swap}
 @font-face{font-family:Poppins;src:url(/fonts/Poppins-SemiBold.ttf);font-weight:600;font-display:swap}
@@ -186,3 +186,8 @@ td{padding:13px 16px;border-top:1px solid var(--line);vertical-align:top}
 /* Optional AI reporting panel */
 .ai-banner{display:flex;align-items:center;justify-content:space-between;gap:16px;border-radius:18px;background:var(--mint);padding:20px}.ai-banner h2{margin:6px 0}.ai-banner p{margin:4px 0}.ai-card{border:1px solid var(--line);border-radius:16px;padding:20px;margin-top:18px}.ai-card h3{margin:0 0 8px}.ai-callout{background:var(--sand);color:var(--sand-text);border-radius:14px;padding:14px;margin:12px 0}.ai-card textarea{width:100%;min-height:100px;resize:vertical;border:1px solid var(--field);border-radius:14px;padding:12px;font:inherit;color:var(--ink)}.ai-check{flex-direction:row;align-items:center;gap:10px}.ai-check input{flex:none}.ai-data,.ai-answer{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:14px;max-height:480px;overflow:auto}.ai-data{font-size:12px}.ai-answer{font-size:15px;line-height:1.65}#ai .rowButtons{margin-top:12px}
 @media(max-width:640px){nav .ic{max-width:100%}.ai-card{padding:14px}.ai-banner{padding:14px;align-items:flex-start}}
+
+/* Public brand: retain the existing F mark and fit the new name on all screens. */
+.brand .mark{flex:none}.brand-name{white-space:nowrap}.brand-da{color:var(--green)}.logincopy .brand-da{color:var(--marigold)}
+.mobile-brand{display:none;color:var(--green);font-size:12px;font-weight:700;letter-spacing:.02em;margin-bottom:4px}
+@media(max-width:950px){.mobile-brand{display:block}}

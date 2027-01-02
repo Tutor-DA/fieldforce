@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- Public display name updated to **FieldForce DA**; existing repository address, technical package identifiers, database, and APIs remain unchanged.
 - Optional bring-your-own-AI management dashboard with encrypted per-user credentials, aggregate reports, explicit preview/consent, read-only workflow advice and mock provider tests.
 
 ## 0.8.0 — first open source release, 1 January 2027

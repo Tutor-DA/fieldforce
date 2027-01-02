@@ -11,7 +11,7 @@ export function passwordHash(p){if(typeof p!=='string'||p.length<12||p.length>25
 export function passwordOk(p,hash){if(typeof p!=='string'||p.length>256||!hash)return false;const [salt,x]=hash.split(':');try{return timingSafeEqual(Buffer.from(x,'hex'),scryptSync(p,salt,64));}catch{return false;}}
 export function openDb(path){if(path!==':memory:')mkdirSync(dirname(path),{recursive:true});const db=new DatabaseSync(path);db.exec(readFileSync(new URL('./schema.sql',import.meta.url),'utf8'));return db;}
 export function seedDemo(db){if(db.prepare('SELECT count(*) n FROM tenants').get().n)return false;
- const t='demo',team='Coimbatore';db.prepare('INSERT INTO tenants(id,slug,name) VALUES(?,?,?)').run(t,'demo','FieldForce Demo Company');
+ const t='demo',team='Coimbatore';db.prepare('INSERT INTO tenants(id,slug,name) VALUES(?,?,?)').run(t,'demo','FieldForce DA Demo Company');
  const pwd=passwordHash('FieldForceDemo!2026'),ins=db.prepare('INSERT INTO users(id,tenant,team,phone,name,role,password) VALUES(?,?,?,?,?,?,?)');
  ins.run('admin',t,team,'+919000000000','Demo Administrator','admin',pwd);ins.run('manager',t,team,'+919000000001','Demo Marketing Head','manager',pwd);
  const locations=[[11.018,76.958],[11.024,76.966],[11.005,76.975],[11.03,76.981],[11.011,76.944],[11.045,76.95],[11.009,76.961],[11.021,76.988],[11.034,76.964],[11.016,76.98]];

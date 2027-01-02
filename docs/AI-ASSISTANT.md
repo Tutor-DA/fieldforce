@@ -1,6 +1,6 @@
 # Optional bring-your-own-AI assistant
 
-FieldForce works fully without AI. Version 0.8's optional management dashboard assistant lets an administrator or manager connect **their own API account**, preview an exact aggregate business snapshot, and ask a model to explain results or suggest workflow improvements. No external provider is contacted by default.
+FieldForce DA works fully without AI. Version 0.8's optional management dashboard assistant lets an administrator or manager connect **their own API account**, preview an exact aggregate business snapshot, and ask a model to explain results or suggest workflow improvements. No external provider is contacted by default.
 
 ## Setup for the server operator
 
@@ -27,7 +27,7 @@ The built-in provider adapters support:
 | Google | [Gemini API](https://ai.google.dev/gemini-api/docs/text-generation) | A compatible generation model ID, without the `models/` prefix |
 | OpenRouter | [Chat completions](https://openrouter.ai/docs/api/api-reference/chat/create-a-chat-completion) | A supported `provider/model` ID |
 
-For other OpenAI-compatible APIs, the operator may set `FF_AI_COMPAT_URL` to the complete **trusted** chat-completions endpoint (HTTPS, or operator-configured loopback HTTP for a local service, e.g. `http://127.0.0.1:11434/v1/chat/completions`). The model and the appropriate API key are then set in the dashboard. For a local service requiring no key, a non-secret placeholder can be used if it accepts the Authorization header. Arbitrary endpoint URLs cannot be submitted by ordinary users. Redirects are forbidden. Invalid custom endpoint configuration is ignored; other providers and FieldForce remain usable. Changing the configured endpoint invalidates previously stored credentials for that endpoint, so reenter them. Verify the gateway's handling of keys and data before enabling it. OpenAI-compatible implementations differ; test your selected model.
+For other OpenAI-compatible APIs, the operator may set `FF_AI_COMPAT_URL` to the complete **trusted** chat-completions endpoint (HTTPS, or operator-configured loopback HTTP for a local service, e.g. `http://127.0.0.1:11434/v1/chat/completions`). The model and the appropriate API key are then set in the dashboard. For a local service requiring no key, a non-secret placeholder can be used if it accepts the Authorization header. Arbitrary endpoint URLs cannot be submitted by ordinary users. Redirects are forbidden. Invalid custom endpoint configuration is ignored; other providers and FieldForce DA remain usable. Changing the configured endpoint invalidates previously stored credentials for that endpoint, so reenter them. Verify the gateway's handling of keys and data before enabling it. OpenAI-compatible implementations differ; test your selected model.
 
 ## How to use
 
@@ -53,10 +53,10 @@ Report types:
 - Keys are per signed-in management user; AES-256-GCM ciphertext is bound to their company, user, provider, model and endpoint. Keys are not included in user exports, business reports, logs, browser storage or source. Removing a key and resetting/erasing an account remove the stored credential. Revoke credentials at the provider as necessary.
 - No employee or customer names, phone numbers, addresses, exact GPS histories, individual IDs, payment references or business notes are selected into outbound business snapshots. Aggregate counts can still be commercially sensitive, particularly for small teams. The typed question also goes to your selected provider; do not type private data.
 - No API call happens on preview. Generate requires explicit consent and the exact preview fingerprint. Credentials, company enablement and session validity are checked. A request already sent before a policy change cannot be recalled from the provider.
-- Provider responses are treated as plain text, never HTML or executable code. AI does not have tools, raw SQL access, network access through FieldForce beyond the configured provider, or authority to mutate business records. Suggestions and decisions must remain human-reviewed.
-- Requests are bounded (93 days, 1,500-character question, 1,200 output tokens, 25-second timeout, 5 requests/user/minute and 30/company/minute; in-flight per-user limit). Provider prices vary. Per-process limits are not billing guarantees. No background calls, automatic retries or automatic account charges by FieldForce.
+- Provider responses are treated as plain text, never HTML or executable code. AI does not have tools, raw SQL access, network access through FieldForce DA beyond the configured provider, or authority to mutate business records. Suggestions and decisions must remain human-reviewed.
+- Requests are bounded (93 days, 1,500-character question, 1,200 output tokens, 25-second timeout, 5 requests/user/minute and 30/company/minute; in-flight per-user limit). Provider prices vary. Per-process limits are not billing guarantees. No background calls, automatic retries or automatic account charges by FieldForce DA.
 - The assistant is initially on the administrator/manager web dashboard (including mobile browser). Native executive Android and retailer portals remain unchanged. They are not granted company-wide AI report access.
-- Model outputs may be incomplete, wrong or unsupported by the data. The exact preview and ordinary FieldForce reports remain the source of truth. Do not use the assistant to secretly track employees, assess individuals automatically, place orders, change stock, collect money or approve decisions.
+- Model outputs may be incomplete, wrong or unsupported by the data. The exact preview and ordinary FieldForce DA reports remain the source of truth. Do not use the assistant to secretly track employees, assess individuals automatically, place orders, change stock, collect money or approve decisions.
 - A provider connection requires real credentials from the operator/user. The automated tests use a mock provider only. No claim that every model works or that a commercial deployment has passed a security or privacy review.
 
 ## Contributor guide

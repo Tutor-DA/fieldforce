@@ -14,7 +14,7 @@ export function backup({dbPath,folder,secret,keep=14,now=new Date()}){
  for(const old of readdirSync(folder).filter(f=>NAME.test(f)).sort().slice(0,-keep))rmSync(join(folder,old));return file;
 }
 export function restore({file,target,secret}){
- if(existsSync(target))throw Error('Target already exists; restore never overwrites: '+target);const x=readFileSync(file);if(!x.subarray(0,4).equals(MAGIC))throw Error('Not a FieldForce backup');
+ if(existsSync(target))throw Error('Target already exists; restore never overwrites: '+target);const x=readFileSync(file);if(!x.subarray(0,4).equals(MAGIC))throw Error('Not a FieldForce DA backup');
  const d=createDecipheriv('aes-256-gcm',keyOf(secret,x.subarray(4,20)),x.subarray(20,32));d.setAuthTag(x.subarray(32,48));let plain;try{plain=Buffer.concat([d.update(x.subarray(48)),d.final()]);}catch{throw Error('Wrong key or damaged backup');}
  writeFileSync(target,plain,{mode:0o600});return check(target);
 }

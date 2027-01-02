@@ -1,4 +1,4 @@
-# FieldForce acceptance checklist
+# FieldForce DA acceptance checklist
 Do not onboard real employee data until production gates are complete.
 
 ## Developer APK

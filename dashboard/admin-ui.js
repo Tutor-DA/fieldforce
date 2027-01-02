@@ -24,7 +24,7 @@ export function setupAdmin({api,notice,showTime}){
    case 'reset':if(p.activated&&!confirm('Reset the password of '+p.name+'? They are signed out until they use the new code.'))return;show(await api(path+'/reset','POST',{}));break;
    case 'enable':{const r=await api(path+'/enable','POST',{});await changed();show(r);break;}
    case 'off':if(!confirm('Turn off '+p.name+'? They are signed out and an open work shift ends.'))return;await api(path,'PATCH',{enabled:false});await changed();notice('Account turned off.');break;
-   case 'export':download('FieldForce-records-'+(p.employeeCode||p.id)+'.json',await api(path+'/export'));break;
+   case 'export':download('FieldForce-DA-records-'+(p.employeeCode||p.id)+'.json',await api(path+'/export'));break;
    case 'erase':{const name=prompt('This deletes the name, phone number, profile and GPS history of this person. It cannot be undone. Sales records stay.\n\nType the full name to confirm: '+p.name);if(name===null)return;await api(path+'/erase','POST',{confirm:name});await changed();notice('Personal data removed.');}
   }}catch(x){notice(x.message);}};
  }
